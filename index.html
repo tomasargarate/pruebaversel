@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Análisis de Viaje: Opciones para Noviembre</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Coastal Calm -->
+    <!-- Application Structure Plan: Se diseñó una aplicación de una sola página con una estructura de navegación superior clara y ahora cuatro secciones principales: "Resumen General", "Análisis de Presupuesto", "Itinerarios" y una nueva sección "Asistente de Viaje AI" impulsada por Gemini. Esta arquitectura fue elegida para guiar al usuario a través de un flujo lógico de toma de decisiones: primero, una vista general rápida; segundo, una comparación financiera; y tercero, itinerarios detallados que ahora son dinámicos. El usuario puede hacer clic en un botón para obtener sugerencias de la IA para cada actividad del itinerario, lo que hace que la planificación sea interactiva y personalizada. -->
+    <!-- Visualization & Content Choices: 
+        - Report Info: Comparación de destinos a alto nivel (clima, vuelos, tipo de viaje). -> Goal: Informar y comparar. -> Viz/Presentation Method: Tarjetas de resumen con íconos y datos clave. -> Interaction: Ninguna, es una vista estática introductoria. -> Justification: Ofrece un vistazo rápido y visualmente atractivo que permite al usuario entender las opciones antes de profundizar. -> Library/Method: HTML/Tailwind.
+        - Report Info: Costo total estimado por persona para 10 días. -> Goal: Comparar. -> Viz/Presentation Method: Gráfico de barras vertical. -> Interaction: Tooltips al pasar el mouse que muestran el costo exacto. -> Justification: Es la forma más efectiva y universalmente entendida de comparar valores numéricos entre diferentes categorías, permitiendo una decisión financiera rápida. -> Library/Method: Chart.js (Canvas).
+        - Report Info: Itinerarios de 10 días para cada destino. -> Goal: Organizar, planificar y enriquecer. -> Viz/Presentation Method: Diseño de línea de tiempo vertical dentro de un sistema de pestañas. -> Interaction: Clic en las pestañas para cambiar de destino y clic en el botón "Obtener Sugerencias" para llamar a la API de Gemini. -> Justification: La nueva interacción con la IA proporciona un valor añadido significativo, transformando un itinerario estático en una herramienta de planificación dinámica y personalizada. -> Library/Method: HTML/Tailwind + JS + Fetch API (Gemini).
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8f7f4;
+            color: #3d405b;
+        }
+        .nav-button {
+            transition: all 0.3s ease;
+        }
+        .nav-button.active {
+            background-color: #81b29a;
+            color: #ffffff;
+            font-weight: 700;
+        }
+        .nav-button:not(.active):hover {
+            background-color: #e07a5f;
+            color: #ffffff;
+        }
+        .content-section {
+            display: none;
+        }
+        .content-section.active {
+            display: block;
+        }
+        .itinerary-tab.active {
+            border-bottom: 2px solid #e07a5f;
+            color: #e07a5f;
+            font-weight: 600;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px;
+            margin-left: auto;
+            margin-right: auto;
+            height: 40vh;
+            max-height: 450px;
+        }
+        .gemini-suggestion-btn {
+            transition: all 0.3s ease;
+        }
+        .gemini-suggestion-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+        }
+        .loader {
+            width: 20px;
+            height: 20px;
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #3498db;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="antialiased">
+    <div class="container mx-auto px-4 sm:px-6 lg:px-8 py-8">
+        <header class="text-center mb-10">
+            <h1 class="text-4xl md:text-5xl font-bold text-[#3d405b]">Tu Viaje Ideal de Noviembre</h1>
+            <p class="mt-4 text-lg text-gray-600">Un análisis comparativo para tu escapada de playa, aventura y relax.</p>
+        </header>
+
+        <nav class="flex flex-wrap justify-center mb-10 bg-white rounded-full shadow-md p-2">
+            <button id="btn-resumen" class="nav-button active px-4 sm:px-6 py-3 rounded-full text-sm sm:text-base">Resumen</button>
+            <button id="btn-presupuesto" class="nav-button px-4 sm:px-6 py-3 rounded-full text-sm sm:text-base">Presupuesto</button>
+            <button id="btn-itinerarios" class="nav-button px-4 sm:px-6 py-3 rounded-full text-sm sm:text-base">Itinerarios</button>
+            <button id="btn-asistente" class="nav-button px-4 sm:px-6 py-3 rounded-full text-sm sm:text-base">✨ Asistente AI</button>
+        </nav>
+
+        <main>
+            <!-- Resumen General Section -->
+            <section id="section-resumen" class="content-section active">
+                 <div class="text-center mb-12">
+                    <h2 class="text-3xl font-bold text-[#3d405b]">Vistazo a los Destinos</h2>
+                    <p class="mt-2 text-gray-600 max-w-3xl mx-auto">Aquí tienes tres excelentes opciones que se ajustan a tu búsqueda: buen clima en noviembre, vuelos por debajo de 800 USD, y una mezcla de playa, aventura y descanso. Cada destino ofrece una experiencia única.</p>
+                </div>
+                <div class="grid md:grid-cols-3 gap-8">
+                    <div class="bg-white rounded-2xl shadow-lg overflow-hidden transform hover:scale-105 transition-transform duration-300">
+                        <img src="https://placehold.co/600x400/81b29a/FFFFFF?text=Río+de+Janeiro" alt="Río de Janeiro" class="w-full h-48 object-cover">
+                        <div class="p-6">
+                            <h3 class="text-2xl font-bold mb-2">Río de Janeiro, Brasil</h3>
+                            <p class="text-gray-600 mb-4">La "Cidade Maravilhosa" combina playas icónicas, una naturaleza exuberante y una energía vibrante e inigualable.</p>
+                            <div class="space-y-3 text-sm">
+                                <p class="flex items-center"><span class="mr-2 text-xl">🌡️</span> Temperatura Promedio: 22-28°C</p>
+                                <p class="flex items-center"><span class="mr-2 text-xl">💧</span> Temperatura del Agua: ~23°C</p>
+                                <p class="flex items-center"><span class="mr-2 text-xl">✈️</span> Vuelo Estimado: ~650 USD</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl shadow-lg overflow-hidden transform hover:scale-105 transition-transform duration-300">
+                        <img src="https://placehold.co/600x400/e07a5f/FFFFFF?text=Punta+Cana" alt="Punta Cana" class="w-full h-48 object-cover">
+                        <div class="p-6">
+                            <h3 class="text-2xl font-bold mb-2">Punta Cana, R. Dominicana</h3>
+                            <p class="text-gray-600 mb-4">El destino perfecto para el relax en resorts de lujo, con playas de arena blanca y un mar turquesa de postal.</p>
+                             <div class="space-y-3 text-sm">
+                                <p class="flex items-center"><span class="mr-2 text-xl">🌡️</span> Temperatura Promedio: 25-30°C</p>
+                                <p class="flex items-center"><span class="mr-2 text-xl">💧</span> Temperatura del Agua: ~28°C</p>
+                                <p class="flex items-center"><span class="mr-2 text-xl">✈️</span> Vuelo Estimado: ~780 USD</p>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-2xl shadow-lg overflow-hidden transform hover:scale-105 transition-transform duration-300">
+                        <img src="https://placehold.co/600x400/3d405b/FFFFFF?text=Riviera+Maya" alt="Riviera Maya" class="w-full h-48 object-cover">
+                        <div class="p-6">
+                            <h3 class="text-2xl font-bold mb-2">Riviera Maya, México</h3>
+                            <p class="text-gray-600 mb-4">Combina historia Maya, cenotes mágicos, parques de aventura y las espectaculares costas del Caribe Mexicano.</p>
+                             <div class="space-y-3 text-sm">
+                                <p class="flex items-center"><span class="mr-2 text-xl">🌡️</span> Temperatura Promedio: 24-29°C</p>
+                                <p class="flex items-center"><span class="mr-2 text-xl">💧</span> Temperatura del Agua: ~27°C</p>
+                                <p class="flex items-center"><span class="mr-2 text-xl">✈️</span> Vuelo Estimado: ~750 USD</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Presupuesto Section -->
+            <section id="section-presupuesto" class="content-section">
+                <div class="text-center mb-8">
+                    <h2 class="text-3xl font-bold text-[#3d405b]">Análisis de Presupuesto</h2>
+                    <p class="mt-2 text-gray-600 max-w-3xl mx-auto">Estimación de costos totales por persona para un viaje de 10 días. Pasa el cursor sobre las barras para ver el valor exacto. Todos los valores están en USD.</p>
+                </div>
+                <div class="bg-white p-6 rounded-2xl shadow-lg mb-8">
+                    <div class="chart-container">
+                        <canvas id="budgetChart"></canvas>
+                    </div>
+                </div>
+                <div class="grid md:grid-cols-3 gap-8 text-center">
+                    <div id="rio-budget-details" class="bg-white p-6 rounded-2xl shadow-lg"></div>
+                    <div id="pc-budget-details" class="bg-white p-6 rounded-2xl shadow-lg"></div>
+                    <div id="rm-budget-details" class="bg-white p-6 rounded-2xl shadow-lg"></div>
+                </div>
+            </section>
+            
+            <!-- Itinerarios Section (Legacy) -->
+            <section id="section-itinerarios" class="content-section">
+                <!-- Content will be the same as Asistente AI but without the AI buttons, for simplicity we point users to the AI assistant -->
+                 <div class="text-center mb-12">
+                    <h2 class="text-3xl font-bold text-[#3d405b]">Itinerarios Sugeridos: 10 Días</h2>
+                    <p class="mt-2 text-gray-600 max-w-3xl mx-auto">Para ver los itinerarios detallados y obtener sugerencias con inteligencia artificial, por favor visita la sección <strong class="text-[#e07a5f]">✨ Asistente AI</strong>.</p>
+                </div>
+            </section>
+
+            <!-- Asistente AI Section -->
+            <section id="section-asistente" class="content-section">
+                <div class="text-center mb-12">
+                    <h2 class="text-3xl font-bold text-[#3d405b]">✨ Asistente de Viaje AI</h2>
+                    <p class="mt-2 text-gray-600 max-w-3xl mx-auto">¡Potencia tu viaje! Haz clic en "Obtener Sugerencias" en cualquier actividad para recibir ideas y recomendaciones personalizadas de nuestra IA.</p>
+                </div>
+                <div class="w-full max-w-4xl mx-auto bg-white rounded-2xl shadow-lg p-4">
+                    <div class="border-b border-gray-200">
+                        <nav class="-mb-px flex justify-center space-x-8" aria-label="Tabs">
+                            <button class="itinerary-tab active whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm" data-target="itinerary-rio">Río de Janeiro</button>
+                            <button class="itinerary-tab whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm" data-target="itinerary-pc">Punta Cana</button>
+                            <button class="itinerary-tab whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm" data-target="itinerary-rm">Riviera Maya</button>
+                        </nav>
+                    </div>
+                    <div class="py-6">
+                        <div id="itinerary-rio" class="itinerary-content active space-y-4"></div>
+                        <div id="itinerary-pc" class="itinerary-content hidden space-y-4"></div>
+                        <div id="itinerary-rm" class="itinerary-content hidden space-y-4"></div>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const travelData = {
+            rio: {
+                name: "Río de Janeiro",
+                budget: { vuelos: 650, alojamiento: 350, comida: 500, actividades: 250 },
+                itinerary: [
+                    { day: "1-2", type: "aventura", title: "Llegada y Exploración de Playas", desc: "Acomodarse y primeras impresiones de las icónicas playas de Copacabana e Ipanema." },
+                    { day: "3", type: "aventura", title: "Cristo Redentor y Santa Teresa", desc: "Subir al Corcovado para vistas panorámicas y luego explorar el bohemio barrio de Santa Teresa." },
+                    { day: "4", type: "aventura", title: "Pan de Azúcar y Urca", desc: "Tomar el teleférico hasta la cima del Pan de Azúcar para un atardecer inolvidable." },
+                    { day: "5", type: "aventura", title: "Aventura en la Floresta de Tijuca", desc: "Tour por el bosque urbano más grande del mundo, con cascadas y senderos." },
+                    { day: "6", type: "aventura", title: "Excursión a Arraial do Cabo", desc: "Un día completo en el 'Caribe Brasileño', con paseos en barco y snorkel." },
+                    { day: "7-10", type: "relax", title: "Relax, Sol y Noche Carioca", desc: "Días libres para disfrutar de las playas de Leblon, la gastronomía y la vida nocturna de Lapa." },
+                ]
+            },
+            puntaCana: {
+                name: "Punta Cana",
+                budget: { vuelos: 780, alojamiento: 1000, comida: 200, actividades: 200 },
+                itinerary: [
+                     { day: "1-2", type: "relax", title: "Llegada y Bienvenida al Resort", desc: "Check-in en el hotel all-inclusive y primer contacto con las playas de arena blanca." },
+                     { day: "3", type: "aventura", title: "Aventura en Buggies", desc: "Recorrido por la selva y plantaciones locales hasta llegar a la impresionante Playa Macao." },
+                     { day: "4", type: "aventura", title: "Scape Park en Cap Cana", desc: "Día de adrenalina con tirolesas (zip-lining) y nado en el cenote Hoyo Azul." },
+                     { day: "5", type: "aventura", title: "Excursión a Isla Saona", desc: "Viaje en catamarán a una isla paradisíaca para hacer snorkel y disfrutar de un almuerzo en la playa." },
+                     { day: "6", type: "aventura", title: "Reserva Ecológica Ojos Indígenas", desc: "Caminata por senderos naturales y baño en lagunas de agua dulce cristalina." },
+                     { day: "7-10", type: "relax", title: "Modo All-Inclusive", desc: "Días dedicados al descanso total: piscina, spa, cocteles en la playa y cenas en restaurantes temáticos." },
+                ]
+            },
+            rivieraMaya: {
+                name: "Riviera Maya",
+                budget: { vuelos: 750, alojamiento: 600, comida: 600, actividades: 350 },
+                itinerary: [
+                    { day: "1-2", type: "aventura", title: "Llegada y base en Playa del Carmen", desc: "Traslado desde Cancún, instalarse y explorar la famosa Quinta Avenida por la noche." },
+                    { day: "3", type: "aventura", title: "Maravilla del Mundo: Chichén Itzá", desc: "Excursión a la icónica pirámide Maya y refrescarse en el cenote sagrado Ik Kil." },
+                    { day: "4", type: "aventura", title: "Adrenalina en Parque Xplor/Xcaret", desc: "Un día completo de aventura: tirolesas, vehículos anfibios, ríos subterráneos y cultura mexicana." },
+                    { day: "5", type: "aventura", title: "Ruinas de Tulum y Playa Paraíso", desc: "Visita a las únicas ruinas Mayas sobre un acantilado y tarde de relax en una de las mejores playas." },
+                    { day: "6", type: "aventura", title: "Ruta de los Cenotes", desc: "Explorar diferentes tipos de cenotes, como Dos Ojos (caverna) y Gran Cenote (abierto)." },
+                    { day: "7-10", type: "relax", title: "Desconexión en un Hotel Boutique", desc: "Mudanza a un hotel más tranquilo en Tulum o Akumal para disfrutar de la playa, yoga y gastronomía." },
+                ]
+            }
+        };
+
+        const getTotal = (budget) => Object.values(budget).reduce((a, b) => a + b, 0);
+
+        const rioTotal = getTotal(travelData.rio.budget);
+        const pcTotal = getTotal(travelData.puntaCana.budget);
+        const rmTotal = getTotal(travelData.rivieraMaya.budget);
+
+        function renderBudgetDetails(destination, elementId) {
+            const data = travelData[destination];
+            const total = getTotal(data.budget);
+            const container = document.getElementById(elementId);
+            container.innerHTML = `
+                <h3 class="text-xl font-bold mb-4">${data.name}</h3>
+                <ul class="space-y-2 text-gray-600">
+                    <li><span class="font-semibold">✈️ Vuelos:</span> $${data.budget.vuelos}</li>
+                    <li><span class="font-semibold">🏨 Alojamiento:</span> $${data.budget.alojamiento}</li>
+                    <li><span class="font-semibold">🍽️ Comida:</span> $${data.budget.comida}</li>
+                    <li><span class="font-semibold">🏄 Actividades:</span> $${data.budget.actividades}</li>
+                </ul>
+                <p class="mt-4 text-2xl font-bold text-[#3d405b]">Total: $${total}</p>
+            `;
+        }
+
+        renderBudgetDetails('rio', 'rio-budget-details');
+        renderBudgetDetails('puntaCana', 'pc-budget-details');
+        renderBudgetDetails('rivieraMaya', 'rm-budget-details');
+        
+        const renderItinerary = (destinationKey) => {
+            const destData = travelData[destinationKey];
+            return destData.itinerary.map((item, index) => {
+                const isAdventure = item.type === 'aventura';
+                const icon = isAdventure ? '🧗' : '🧘';
+                const color = isAdventure ? 'text-orange-500' : 'text-teal-500';
+                return `
+                <div class="flex items-start border-b border-gray-200 pb-4 mb-4 last:border-b-0">
+                    <div class="flex-shrink-0">
+                        <div class="bg-gray-100 rounded-lg p-3">
+                            <span class="text-lg font-bold ${color}">${icon}</span>
+                        </div>
+                    </div>
+                    <div class="ml-4 flex-grow">
+                        <p class="font-bold text-gray-800">Día(s) ${item.day}: ${item.title}</p>
+                        <p class="text-sm text-gray-600 mb-3">${item.desc}</p>
+                        <button class="gemini-suggestion-btn bg-gradient-to-r from-purple-500 to-indigo-600 text-white text-xs font-semibold px-4 py-2 rounded-full shadow-md" 
+                                data-destination="${destData.name}" 
+                                data-activity-title="${item.title}"
+                                data-activity-desc="${item.desc}"
+                                data-target-id="suggestion-${destinationKey}-${index}">
+                            ✨ Obtener Sugerencias
+                        </button>
+                        <div id="suggestion-${destinationKey}-${index}" class="mt-3 text-sm"></div>
+                    </div>
+                </div>
+                `;
+            }).join('');
+        };
+        
+        document.getElementById('itinerary-rio').innerHTML = renderItinerary('rio');
+        document.getElementById('itinerary-pc').innerHTML = renderItinerary('puntaCana');
+        document.getElementById('itinerary-rm').innerHTML = renderItinerary('rivieraMaya');
+
+
+        const mainNavButtons = document.querySelectorAll('.nav-button');
+        const contentSections = document.querySelectorAll('.content-section');
+
+        mainNavButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                mainNavButtons.forEach(btn => btn.classList.remove('active'));
+                button.classList.add('active');
+
+                const targetId = `section-${button.id.split('-')[1]}`;
+                contentSections.forEach(section => {
+                    section.classList.remove('active');
+                    if (section.id === targetId) {
+                        section.classList.add('active');
+                    }
+                });
+            });
+        });
+
+        const itineraryTabs = document.querySelectorAll('.itinerary-tab');
+        const itineraryContents = document.querySelectorAll('.itinerary-content');
+
+        itineraryTabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                itineraryTabs.forEach(item => item.classList.remove('active'));
+                tab.classList.add('active');
+
+                const targetId = tab.dataset.target;
+                itineraryContents.forEach(content => {
+                    content.classList.add('hidden');
+                    if(content.id === targetId) {
+                        content.classList.remove('hidden');
+                    }
+                });
+            });
+        });
+
+        const ctx = document.getElementById('budgetChart').getContext('2d');
+        new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: ['Río de Janeiro', 'Punta Cana', 'Riviera Maya'],
+                datasets: [{
+                    label: 'Presupuesto Total por Persona (USD)',
+                    data: [rioTotal, pcTotal, rmTotal],
+                    backgroundColor: [ 'rgba(129, 178, 154, 0.7)', 'rgba(224, 122, 95, 0.7)', 'rgba(61, 64, 91, 0.7)' ],
+                    borderColor: [ 'rgb(129, 178, 154)', 'rgb(224, 122, 95)', 'rgb(61, 64, 91)' ],
+                    borderWidth: 2
+                }]
+            },
+            options: {
+                responsive: true, maintainAspectRatio: false,
+                scales: { y: { beginAtZero: true, ticks: { callback: (value) => '$' + value } } },
+                plugins: { legend: { display: false }, tooltip: { callbacks: { label: (context) => `${context.dataset.label || ''}: ${new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(context.parsed.y)}` } } }
+            }
+        });
+
+        async function getGeminiSuggestions(prompt, targetElement, button) {
+            const apiKey = ""; 
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+            
+            targetElement.innerHTML = '<div class="flex items-center text-gray-500"><div class="loader mr-2"></div>Generando ideas...</div>';
+            button.disabled = true;
+
+            const payload = {
+                contents: [{ parts: [{ text: prompt }] }],
+            };
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`Error en la API: ${response.statusText}`);
+                }
+
+                const result = await response.json();
+                const text = result.candidates?.[0]?.content?.parts?.[0]?.text;
+
+                if (text) {
+                    targetElement.innerHTML = text.replace(/\n/g, '<br>');
+                } else {
+                    targetElement.textContent = "No se pudieron obtener sugerencias. Intenta de nuevo.";
+                }
+            } catch (error) {
+                console.error("Error al llamar a la API de Gemini:", error);
+                targetElement.innerHTML = '<span class="text-red-500">Hubo un error al generar las sugerencias. Por favor, intenta más tarde.</span>';
+            } finally {
+                button.disabled = false;
+            }
+        }
+
+        document.querySelectorAll('.gemini-suggestion-btn').forEach(button => {
+            button.addEventListener('click', (e) => {
+                const { destination, activityTitle, activityDesc, targetId } = e.target.dataset;
+                const targetElement = document.getElementById(targetId);
+                const prompt = `Eres un guía de viajes experto y amigable. Para un viaje a ${destination}, dame 3 sugerencias específicas y creativas para la actividad: "${activityTitle} - ${activityDesc}". Incluye nombres de lugares, restaurantes, o consejos prácticos. Formatea tu respuesta en HTML simple usando una lista no ordenada (<ul> y <li>).`;
+                getGeminiSuggestions(prompt, targetElement, e.target);
+            });
+        });
+
+    });
+</script>
+</body>
+</html>
+
